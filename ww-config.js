@@ -20,6 +20,11 @@ module.exports = {
       label: { en: "On clear", fr: "À l'effacement" },
       event: {},
     },
+    {
+      name: "onValidate",
+      label: { en: "On validate", fr: "À la validation" },
+      event: { value: "", isEmpty: false, signedAt: "", file: null },
+    },
   ],
 
   /* ──────────────────────────── Component Actions ───────────────────────── */
@@ -31,6 +36,14 @@ module.exports = {
     {
       name: "exportSignature",
       label: { en: "Export signature", fr: "Exporter la signature" },
+    },
+    {
+      name: "validateSignature",
+      label: { en: "Validate signature", fr: "Valider la signature" },
+    },
+    {
+      name: "recommencerAfterValidation",
+      label: { en: "Reset after validation", fr: "Recommencer après validation" },
     },
   ],
 
@@ -166,6 +179,13 @@ module.exports = {
       type: "Text",
       bindable: true,
       defaultValue: "Effacer",
+      section: "settings",
+    },
+    validateText: {
+      label: { en: "Validate button label", fr: "Libellé bouton Valider" },
+      type: "Text",
+      bindable: true,
+      defaultValue: "Valider",
       section: "settings",
     },
     signedCaptionPrefix: {

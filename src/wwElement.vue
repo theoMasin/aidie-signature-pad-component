@@ -36,7 +36,21 @@
       </div>
     </div>
 
-    <!-- Mode lecture seule : rendu de la signature persistée -->
+    <!-- Mode validé (local) : preview non-dessinable + pas de canvas -->
+    <div
+      v-else-if="validated"
+      class="ww-signature__pad ww-signature__pad--validated"
+      :style="padStyles"
+    >
+      <img
+        :src="validatedDataUrl"
+        class="ww-signature__validated-img"
+        :style="{ maxHeight: canvasHeight }"
+        alt="Signature validée"
+      />
+    </div>
+
+    <!-- Mode lecture seule (depuis props) : rendu de la signature persistée -->
     <div v-else class="ww-signature__pad ww-signature__pad--readonly" :style="padStyles">
       <img
         v-if="readonlySrc"
@@ -50,23 +64,36 @@
       </div>
     </div>
 
-    <!-- ── Pied : aide / date + bouton effacer ───────────────────────────────── -->
+    <!-- ── Pied : aide / date + actions ─────────────────────────────────────── -->
     <div class="ww-signature__footer">
       <span class="ww-signature__helper" :style="{ color: content?.helperColor || '#6A6F90' }">
-        <template v-if="signedState && formattedSignedAt">{{ (content?.signedCaptionPrefix || 'Signé le') + ' ' + formattedSignedAt }}</template>
+        <template v-if="(signedState || validated) && formattedSignedAt">{{ (content?.signedCaptionPrefix || 'Signé le') + ' ' + formattedSignedAt }}</template>
         <template v-else>{{ content?.helperText || 'Cliquez et glissez pour tracer' }}</template>
       </span>
 
-      <button
-        v-if="!isReadOnly"
-        type="button"
-        class="ww-signature__clear-btn"
-        :disabled="isEmpty"
-        @click="onClearClick"
-      >
-        <span class="ww-signature__clear-icon" v-html="signedState ? TRASH_SVG : UNDO_SVG"></span>
-        <span>{{ signedState ? (content?.clearTextSigned || 'Effacer') : (content?.clearText || 'Recommencer') }}</span>
-      </button>
+      <div class="ww-signature__footer-actions">
+        <!-- Recommencer : visible dès qu'il y a du contenu (dessin en cours ou validé) -->
+        <button
+          v-if="!isReadOnly && (!isEmpty || validated)"
+          type="button"
+          class="ww-signature__clear-btn"
+          @click="validated ? recommencerAfterValidation() : onClearClick()"
+        >
+          <span class="ww-signature__clear-icon" v-html="UNDO_SVG"></span>
+          <span>{{ content?.clearText || 'Recommencer' }}</span>
+        </button>
+
+        <!-- Valider : visible uniquement quand pas encore validé et signature non vide -->
+        <button
+          v-if="!isReadOnly && !validated && !isEmpty"
+          type="button"
+          class="ww-signature__validate-btn"
+          @click="validateSignature()"
+        >
+          <span class="ww-signature__validate-icon" v-html="CHECK_SVG"></span>
+          <span>{{ content?.validateText || 'Valider' }}</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -107,6 +134,8 @@ const { setValue: setSignedAtVar } = wwLib.wwVariable.useComponentVariable({
 const canvasRef = ref(null);
 const isEmpty = ref(true);
 const signedAtIso = ref('');
+const validated = ref(false);
+const validatedDataUrl = ref('');
 let signaturePad = null;
 let resizeObserver = null;
 let resizeTimer = null;
@@ -317,6 +346,23 @@ function onClearClick() {
   clearSignature();
 }
 
+/* Valide la signature : fige l'image PNG, passe en mode preview non-dessinable */
+function validateSignature() {
+  if (!signaturePad || signaturePad.isEmpty()) return;
+  const dataUrl = exportDataUrl();
+  if (!dataUrl) return;
+  validatedDataUrl.value = dataUrl;
+  validated.value = true;
+  syncOutput('onValidate');
+}
+
+/* Recommencer depuis l'état validé : repasse en mode dessin et efface */
+function recommencerAfterValidation() {
+  validated.value = false;
+  validatedDataUrl.value = '';
+  clearSignature();
+}
+
 /* Force l'export et déclenche onChange (utile avant la soumission du formulaire) */
 function exportSignature() {
   updateEmptyState();
@@ -360,7 +406,7 @@ onMounted(async () => {
 
 onBeforeUnmount(teardownPad);
 
-defineExpose({ clearSignature, exportSignature, getDataUrl, handleAction, isEmpty: () => isEmpty.value });
+defineExpose({ clearSignature, exportSignature, validateSignature, recommencerAfterValidation, getDataUrl, handleAction, isEmpty: () => isEmpty.value, isValidated: () => validated.value });
 </script>
 
 <style scoped>
@@ -368,7 +414,7 @@ defineExpose({ clearSignature, exportSignature, getDataUrl, handleAction, isEmpt
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
@@ -422,6 +468,7 @@ defineExpose({ clearSignature, exportSignature, getDataUrl, handleAction, isEmpt
   border: 1px solid #E3E3F2;
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  margin-bottom: 0;
 }
 .ww-signature__pad:focus-within {
   border-color: #7867FE;
@@ -480,6 +527,14 @@ defineExpose({ clearSignature, exportSignature, getDataUrl, handleAction, isEmpt
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-top: 10px;
+  margin-top: 2px;
+}
+.ww-signature__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .ww-signature__helper {
   font-size: 12px;
@@ -521,4 +576,54 @@ defineExpose({ clearSignature, exportSignature, getDataUrl, handleAction, isEmpt
   height: 15px;
 }
 .ww-signature__clear-icon :deep(svg) { width: 100%; height: 100%; }
+
+/* ── Mode validé ─────────────────────────────────────────────────────────── */
+.ww-signature__pad--validated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  min-height: 80px;
+  background-color: #FAFAFA;
+}
+.ww-signature__validated-img {
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* ── Bouton Valider ──────────────────────────────────────────────────────── */
+.ww-signature__validate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 9px;
+  background-color: #7867FE;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+.ww-signature__validate-btn:hover {
+  background-color: #6655EE;
+  box-shadow: 0 2px 8px rgba(120, 103, 254, 0.28);
+}
+.ww-signature__validate-btn:active {
+  background-color: #5544DD;
+}
+.ww-signature__validate-btn:focus-visible {
+  outline: 2px solid #7867FE;
+  outline-offset: 2px;
+}
+.ww-signature__validate-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+}
+.ww-signature__validate-icon :deep(svg) { width: 100%; height: 100%; }
 </style>
