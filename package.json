@@ -1,0 +1,22 @@
+{
+  "name": "aidie-signature-pad",
+  "version": "1.0.0",
+  "description": "Signature Pad component for WeWeb – capture manuscrite (souris/stylet/tactile) via signature_pad, export PNG/base64 + File, design system Aidie",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "weweb serve",
+    "build": "weweb build"
+  },
+  "keywords": ["weweb", "signature", "signature_pad", "aidie"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@weweb/cli": "^3.8.13",
+    "signature_pad": "^5.0.7"
+  },
+  "devDependencies": {
+    "sass": "1.77.8"
+  }
+}
